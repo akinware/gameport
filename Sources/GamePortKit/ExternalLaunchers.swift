@@ -125,6 +125,12 @@ public struct ExternalEnvironment: Sendable, Equatable {
     public let macSteamGames: [DiscoveredSteamGame]
     public let macSteamOwnedGames: [OwnedSteamGame]
     public let notProtonInstalled: Bool
+    /// Highball.app, when installed.
+    public var highballApp: URL? = nil
+    /// The installed games in Highball's library; empty without Highball.app (nothing could start them).
+    public var highballGames: [HighballGame] = []
+    /// Highball's data folder, for its play links.
+    public var highballHome: URL? = nil
 
     public var hasObelisk: Bool { obeliskApp != nil }
     public var hasSiliconium: Bool { siliconiumApp != nil }
@@ -199,6 +205,8 @@ public enum ExternalDiscovery {
         let siliconium = findApp("Siliconium.app")
         let crossover = findApp("CrossOver.app")
         let macSteam = findApp("Steam.app")
+        let highball = findApp("Highball.app")
+        let highballHome = highball.map { _ in HighballLibrary.home(defaultHome: HighballLibrary.defaultHome(userHome: home)) }
 
         let bottlesRoot = home.appendingPathComponent("Library/Application Support/CrossOver/Bottles", isDirectory: true)
         let bottles = scanCrossOverBottles(in: bottlesRoot)
@@ -222,7 +230,10 @@ public enum ExternalDiscovery {
             macSteamApp: macSteam,
             macSteamGames: macSteamGames,
             macSteamOwnedGames: macSteamOwnedGames,
-            notProtonInstalled: notProton
+            notProtonInstalled: notProton,
+            highballApp: highball,
+            highballGames: highballHome.map(HighballLibrary.scan(home:)) ?? [],
+            highballHome: highballHome
         )
     }
 

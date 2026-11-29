@@ -3,7 +3,8 @@
 A macOS app that runs Windows games on Apple Silicon Macs.
 
 [Arcane Portal](https://github.com/akinware/arcane-portal) is the console-style game library built on GamePortKit:
-Windows games from GamePort, CrossOver and Mac Steam with NotProton next to your Mac games.
+Windows games from GamePort, CrossOver, Highball and Mac Steam with NotProton next to your Mac games. Highball's
+games are found read-only in its data folder and started by Highball itself, with its `highball://play` link.
 
 Every game runs in its own isolated Windows environment: its own Wine prefix, its own Steam install and
 its own HOME folder. The engine is read-only and shared, so a fix for one game can never break another.
