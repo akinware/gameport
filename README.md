@@ -38,6 +38,12 @@ swift build -c release
 using almost no disk. Profiles stay isolated: the copies split on first write. Nobody ever signs in to the
 base; you sign in separately in each profile.
 
+**A game from outside Steam.** `gameport program add <setup.exe|.msi>` makes a new profile, runs the installer
+there and, once it closes, sets the program it installed as the one `gameport play` starts (uninstallers and
+runtimes come last). `gameport program add <game.exe>` plays a game that needs no installing where it is: its
+folder becomes the profile's drive Y:. `--installer` or `--game` overrides the guess from the file's name, and
+`gameport program set <profile> <file.exe>` picks another program.
+
 **Find a recipe.** Search by game name, recipe ID or Steam app ID in the sidebar or with
 `gameport recipes`. Both support status and renderer filters. For example,
 `gameport recipes fortress --status verified --renderer dxmt` lists matching verified DXMT recipes.

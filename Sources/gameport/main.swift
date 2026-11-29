@@ -66,6 +66,9 @@ Usage:
   \(cli) external owned                 Windows-only games your Mac Steam account owns (recipe, anti-cheat)
   \(cli) env <profile>                  Show the game's environment variables
   \(cli) run <profile> <windows command…>  Run a Windows program in a profile
+  \(cli) program add <file> [title] [--installer|--game]  Add a Windows game by hand: run its installer
+                                       (.exe or .msi) in a new profile, or play its .exe where it is
+  \(cli) program set <profile> <file.exe>  Choose the program Play starts in a profile
 
 Data: ~/Library/Application Support/\(Brand.dataFolder) (override with \(Brand.homeEnvironmentVariable))
 """
@@ -949,6 +952,34 @@ do {
         let rest = Array(args.dropFirst())
         guard !rest.isEmpty else { fail("no command to run") }
         exit(try gameport.runner(for: id).runAttached(rest))
+
+    case "program":
+        switch arg(0, "add|set") {
+        case "add":
+            var rest = Array(args.dropFirst())
+            let forceInstaller = rest.contains("--installer"), forceGame = rest.contains("--game")
+            rest.removeAll { $0 == "--installer" || $0 == "--game" }
+            guard let path = rest.first, rest.count <= 2, !(forceInstaller && forceGame) else { fail(usage) }
+            let file = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL
+            let title = rest.count == 2 ? rest[1] : nil
+            if forceInstaller || (!forceGame && WindowsProgramFile.looksLikeInstaller(file)) {
+                let result = try gameport.installWindowsGame(installer: file, title: title, progress: progress)
+                if let program = result.profile.program {
+                    print("✓ \(result.profile.title) is ready: \(cli) play \(result.profile.id)  (\(program.path))")
+                    for other in result.programs.dropFirst().prefix(5) { print("  other program: \(other.path)") }
+                } else {
+                    print("✓ Installer closed. No new program was found; choose it with: \(cli) program set \(result.profile.id) <file.exe>")
+                }
+            } else {
+                let profile = try gameport.addWindowsGame(executable: file, title: title, progress: progress)
+                print("✓ \(profile.title) added: \(cli) play \(profile.id)")
+            }
+        case "set":
+            let id = arg(1, "profile"), path = arg(2, "file.exe")
+            let profile = try gameport.setProgram(id, executable: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+            print("✓ Play starts \(profile.program?.path ?? path)")
+        default: fail(usage)
+        }
 
     case "help", "-h", "--help":
         print(usage)

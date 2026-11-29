@@ -32,6 +32,8 @@ public struct Profile: Codable, Sendable, Equatable, Identifiable {
     public var executionRunner: ExecutionRunner?
     public var environment: [String: String] = [:]
     public var createdAt: Date = Date()
+    /// For a game added by hand (no recipe): the Windows program Play starts.
+    public var program: WindowsProgram?
 
     public init(id: String, title: String, recipeID: String?, engineID: String) {
         self.id = id; self.title = title; self.recipeID = recipeID; self.engineID = engineID

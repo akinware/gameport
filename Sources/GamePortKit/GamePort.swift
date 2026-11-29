@@ -122,7 +122,7 @@ public struct GamePort: Sendable {
         try engines.remove(id)
     }
 
-    private func selectedEngine(_ id: String?) throws -> InstalledEngine {
+    func selectedEngine(_ id: String?) throws -> InstalledEngine {
         if let id { return try engines.engine(id) }
         let all = engines.installed()
         let preferredID = engines.defaultEngineID() ?? defaultManifest?.id
@@ -231,6 +231,15 @@ public struct GamePort: Sendable {
             progress?("Steam does not yet report the game as installed (appmanifest_\(id)). Trying anyway.")
         }
         if let s = autoSnapshot(actual) { progress?("Automatic snapshot: \(s.name)") }
+        if let program = runner.profile.program {
+            progress?("Launching \(program.path) on \(runner.engine.id). Log: \(runner.logs.appendingPathComponent("game.log").path)")
+            let process = try playProgram(program, runner: runner)
+            recordLaunch(requested: profileID, actual: actual)
+            return process
+        }
+        guard runner.recipe != nil else {
+            throw GamePortError.missing("the game's program: choose it with `\(Brand.cliName) program set \(actual) <file.exe>`")
+        }
         func fileSize(_ file: URL) -> UInt64 { (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64) ?? 0 }
         let cefOffset = fileSize(steam.logs.appendingPathComponent("cef_log.txt"))
         let bootstrapOffset = fileSize(steam.logs.appendingPathComponent("bootstrap_log.txt"))
