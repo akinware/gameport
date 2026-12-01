@@ -84,6 +84,26 @@ final class HighballLibraryTests: XCTestCase {
         XCTAssertEqual(HighballLibrary.scan(home: home).map(\.id), ["steam:620", "steam:220"])
     }
 
+    func testNamesGivenInHighballAreShownWhileTheGamesOwnNamesStay() throws {
+        let home = try makeHome()
+        // The Witcher was renamed when its environment was still called "Before"; a blank name is no name.
+        try write(#"{"steam:620":"Portal Two","pin:Before:\#(program.uuidString)":"Witcher 1","steam:220":"  "}"#,
+                  "Highball/names.json")
+        let games = HighballLibrary.scan(home: home)
+        let portal = try XCTUnwrap(games.first { $0.steamAppID == 620 })
+        XCTAssertEqual(portal.displayTitle, "Portal Two")
+        XCTAssertEqual(portal.title, "Portal 2", "files and artwork are still found by the game's own name")
+        XCTAssertEqual(portal.id, "steam:620", "the library id never changes with the name")
+        let witcher = try XCTUnwrap(games.first { $0.steamAppID == nil })
+        XCTAssertEqual(witcher.displayTitle, "Witcher 1")
+        XCTAssertEqual(HighballLibrary.markers(for: witcher), ["witcher.exe"])
+        XCTAssertEqual(games.first { $0.steamAppID == 220 }?.displayTitle, "Half-Life 2")
+        XCTAssertEqual(games.first { $0.steamAppID == 70 }?.customName, nil)
+
+        try write("not json", "Highball/names.json")
+        XCTAssertEqual(HighballLibrary.scan(home: home).map(\.displayTitle), ["Portal 2", "Half-Life", "The Witcher", "Half-Life 2"])
+    }
+
     func testChosenDataFolderIsFollowedOnlyWhenItIsThere() throws {
         let defaultHome = root.appendingPathComponent("Default", isDirectory: true)
         let moved = root.appendingPathComponent("External/Highball", isDirectory: true)

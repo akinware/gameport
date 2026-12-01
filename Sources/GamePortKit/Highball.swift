@@ -13,7 +13,10 @@ public struct HighballGame: Sendable, Equatable, Identifiable {
     }
 
     public let kind: Kind
+    /// The store's or the program's own name, used to find the game's files and artwork.
     public let title: String
+    /// The name the player gave the game in Highball (Rename…), shown instead of `title`.
+    public var customName: String?
     /// The Highball environment (its bottle folder's name) that holds the game.
     public let environment: String
     /// The game's folder on this Mac, when known.
@@ -38,6 +41,9 @@ public struct HighballGame: Sendable, Equatable, Identifiable {
         case .program(let uuid): return "pin:\(environment):\(uuid.uuidString)"
         }
     }
+
+    /// What the player sees: their own name for the game, else its own.
+    public var displayTitle: String { customName ?? title }
 
     public var steamAppID: Int? {
         if case .steam(let appID) = kind { return appID }
@@ -78,12 +84,14 @@ public enum HighballLibrary {
         let bottles = home.appendingPathComponent("bottles", isDirectory: true)
         guard let names = try? fm.contentsOfDirectory(atPath: bottles.path) else { return [] }
         let hidden = hiddenIDs(home: home)
+        let renamed = customNames(home: home)
         var seenSteam = Set<Int>()
         var games: [HighballGame] = []
         for name in names.sorted() where !name.hasPrefix(".") {
             let folder = bottles.appendingPathComponent(name, isDirectory: true)
-            for game in self.games(inEnvironment: folder, name: name) where !hidden.contains(game.id) {
+            for var game in self.games(inEnvironment: folder, name: name) where !hidden.contains(game.id) {
                 if let appID = game.steamAppID, !seenSteam.insert(appID).inserted { continue }
+                game.customName = customName(for: game, in: renamed)
                 games.append(game)
             }
         }
@@ -161,6 +169,25 @@ public enum HighballLibrary {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let hidden = object["hidden"] as? [String] else { return [] }
         return Set(hidden)
+    }
+
+    /// The names the player gave games in Highball (`names.json`: library id → name). Unreadable reads as none.
+    static func customNames(home: URL) -> [String: String] {
+        guard let data = try? Data(contentsOf: home.appendingPathComponent("names.json")),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return object.compactMapValues { value in
+            guard let name = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+            return name
+        }
+    }
+
+    /// The player's name for a game: kept under its library id, or, for a program, under the id it had before its
+    /// environment was renamed (the program's uuid stays the same; the first such id by name wins).
+    static func customName(for game: HighballGame, in names: [String: String]) -> String? {
+        if let name = names[game.id] { return name }
+        guard case .program(let uuid) = game.kind else { return nil }
+        let suffix = ":" + uuid.uuidString.lowercased()
+        return names.keys.filter { $0.hasPrefix("pin:") && $0.lowercased().hasSuffix(suffix) }.sorted().first.flatMap { names[$0] }
     }
 
     /// The link that asks Highball to start the game, as Highball's own Mac shortcuts do. It carries the token
