@@ -131,6 +131,9 @@ public struct ExternalEnvironment: Sendable, Equatable {
     public var highballGames: [HighballGame] = []
     /// Highball's data folder, for its play links.
     public var highballHome: URL? = nil
+    /// The rest of the Steam library: games Mac Steam lists that were never played, so `localconfig.vdf` has no
+    /// entry for them (`scanMacSteamLibrary`).
+    public var macSteamLibraryGames: [OwnedSteamGame] = []
 
     public var hasObelisk: Bool { obeliskApp != nil }
     public var hasSiliconium: Bool { siliconiumApp != nil }
@@ -233,8 +236,26 @@ public enum ExternalDiscovery {
             notProtonInstalled: notProton,
             highballApp: highball,
             highballGames: highballHome.map(HighballLibrary.scan(home:)) ?? [],
-            highballHome: highballHome
+            highballHome: highballHome,
+            macSteamLibraryGames: scanMacSteamLibrary(steamRoot: steamRoot, appInfo: appInfo,
+                                                      excluding: Set(macSteamOwnedGames.map(\.appID)))
         )
+    }
+
+    /// Every game in the Steam library of the accounts signed in to Mac Steam, from the folders Steam keeps of each
+    /// library item's artwork (`appcache/librarycache/<appid>`), named and typed by `appinfo.vdf`. Only games are
+    /// kept (no DLC, tools, soundtracks or demos), and not the ones in `excluding` (those already found, with their
+    /// play time). Read only; no Steam API key or sign-in. It is Steam's cache, not the account's licence list, so a
+    /// Family Sharing game the library showed can be in it too.
+    public static func scanMacSteamLibrary(steamRoot: URL, appInfo: [Int: SteamAppInfoRecord],
+                                           excluding: Set<Int> = []) -> [OwnedSteamGame] {
+        let cache = steamRoot.appendingPathComponent("appcache/librarycache", isDirectory: true)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: cache.path) else { return [] }
+        return names.compactMap(Int.init).filter { $0 > 0 && !excluding.contains($0) }.sorted().compactMap { appID in
+            guard let info = appInfo[appID], info.appType.lowercased() == "game", !info.name.isEmpty else { return nil }
+            return OwnedSteamGame(appID: appID, title: info.name, osList: info.osList, appType: info.appType,
+                                  lastPlayed: nil, playtimeMinutes: 0)
+        }
     }
 
     public static func scanCrossOverBottles(in bottlesRoot: URL) -> [CrossOverBottle] {
